@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useRef } from 'react';
 import { ArrowRight, CheckCircle2, CreditCard, ShieldCheck, Loader2 } from 'lucide-react';
 
 // INSTRUCTIONS: 
@@ -10,35 +10,19 @@ import { ArrowRight, CheckCircle2, CreditCard, ShieldCheck, Loader2 } from 'luci
 const GOOGLE_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbyadEN_Cvj4N0x07m9yAwmfgWHjCgCYhy6hfKqITo1K1lQjq2mqEfRpz4hAFFvsoa4QGg/exec';
 
 const Hero: React.FC = () => {
-  const [email, setEmail] = useState('');
-  const [status, setStatus] = useState<'idle' | 'submitting' | 'success' | 'error'>('idle');
+  const [submitted, setSubmitted] = useState(false);
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const formRef = useRef<HTMLFormElement>(null);
 
-  const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!email) return;
-    
-    setStatus('submitting');
-
-    try {
-      // Send data to Google Sheet
-      const formData = new FormData();
-      formData.append('email', email);
-      formData.append('timestamp', new Date().toISOString());
-
-      await fetch(GOOGLE_SCRIPT_URL, {
-        method: 'POST',
-        body: formData,
-        mode: 'no-cors' // Important for Google Apps Script to work without CORS errors
-      });
-
-      setStatus('success');
-      setEmail('');
-    } catch (error) {
-      console.error("Error submitting email:", error);
-      setStatus('error');
-      // Reset error after 3 seconds
-      setTimeout(() => setStatus('idle'), 3000);
-    }
+  const handleSubmit = () => {
+    setIsSubmitting(true);
+    // The actual submission happens natively via the form 'action' and 'target'
+    // We just wait a moment to assume success because Google Scripts don't return readable headers to iframes
+    setTimeout(() => {
+        setSubmitted(true);
+        setIsSubmitting(false);
+        if (formRef.current) formRef.current.reset();
+    }, 1500);
   };
 
   return (
@@ -56,40 +40,52 @@ const Hero: React.FC = () => {
           </p>
 
           <div id="waitlist" className="bg-brand-card/50 backdrop-blur-sm border border-slate-800 p-2 rounded-xl inline-block w-full max-w-md">
-            {status === 'success' ? (
+            {submitted ? (
               <div className="flex items-center gap-3 px-4 py-3 text-emerald-400 bg-emerald-400/10 rounded-lg animate-in fade-in duration-300">
                 <CheckCircle2 size={20} />
                 <span className="font-medium">You're on the list! We'll be in touch.</span>
               </div>
             ) : (
-              <form onSubmit={handleSubmit} className="flex flex-col sm:flex-row gap-2 relative">
-                <input
-                  type="email"
-                  placeholder="Enter your email address"
-                  className="flex-1 bg-transparent text-white px-4 py-3 outline-none placeholder:text-slate-500 disabled:opacity-50"
-                  value={email}
-                  onChange={(e) => setEmail(e.target.value)}
-                  disabled={status === 'submitting'}
-                  required
-                />
-                <button 
-                  type="submit"
-                  disabled={status === 'submitting'}
-                  className="bg-gradient-to-r from-blue-600 to-blue-500 hover:from-blue-500 hover:to-blue-400 text-white px-6 py-3 rounded-lg font-medium transition-all shadow-lg shadow-blue-500/20 whitespace-nowrap flex items-center justify-center gap-2 disabled:opacity-70 min-w-[140px]"
+              <>
+                <iframe 
+                    name="hidden_iframe" 
+                    id="hidden_iframe" 
+                    style={{display: 'none'}} 
+                ></iframe>
+                <form 
+                  ref={formRef}
+                  action={GOOGLE_SCRIPT_URL}
+                  method="POST"
+                  target="hidden_iframe"
+                  onSubmit={handleSubmit}
+                  className="flex flex-col sm:flex-row gap-2 relative"
                 >
-                  {status === 'submitting' ? (
-                    <>
-                      <Loader2 size={18} className="animate-spin" />
-                      <span>Joining...</span>
-                    </>
-                  ) : (
-                    <>
-                      <span>Join Waitlist</span>
-                      <ArrowRight size={16} />
-                    </>
-                  )}
-                </button>
-              </form>
+                  <input
+                    type="email"
+                    name="email"
+                    placeholder="Enter your email address"
+                    className="flex-1 bg-transparent text-white px-4 py-3 outline-none placeholder:text-slate-500 disabled:opacity-50"
+                    required
+                  />
+                  <button 
+                    type="submit"
+                    disabled={isSubmitting}
+                    className="bg-gradient-to-r from-blue-600 to-blue-500 hover:from-blue-500 hover:to-blue-400 text-white px-6 py-3 rounded-lg font-medium transition-all shadow-lg shadow-blue-500/20 whitespace-nowrap flex items-center justify-center gap-2 disabled:opacity-70 min-w-[140px]"
+                  >
+                    {isSubmitting ? (
+                      <>
+                        <Loader2 size={18} className="animate-spin" />
+                        <span>Joining...</span>
+                      </>
+                    ) : (
+                      <>
+                        <span>Join Waitlist</span>
+                        <ArrowRight size={16} />
+                      </>
+                    )}
+                  </button>
+                </form>
+              </>
             )}
           </div>
           <p className="mt-4 text-xs text-slate-500 flex items-center gap-1">
